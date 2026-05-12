@@ -1,5 +1,5 @@
 # Never commit real API keys
-js/firebase-config.js
+
 
 # Firebase local files
 .firebase/
