@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ─────────────────────────────────
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuth() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+
+    // ── Users collection ─────────────────────────────────
+    // Users can read/update their own profile.
+    // Only admins can read all users or change roles.
+    match /users/{userId} {
+      allow read:   if isOwner(userId) || isAdmin();
+      allow create: if isAuth() && request.auth.uid == userId;
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ── Shifts collection ─────────────────────────────────
+    // Employees can create/read their own shifts.
+    // Admins can read, update, and delete all shifts.
+    match /shifts/{shiftId} {
+      allow read:   if isOwner(resource.data.uid) || isAdmin();
+      allow create: if isAuth() && request.auth.uid == request.resource.data.uid;
+      allow update: if isOwner(resource.data.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

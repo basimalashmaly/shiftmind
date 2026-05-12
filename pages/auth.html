@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShiftMind – Sign In</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+</head>
+<body>
+
+<div class="auth-screen">
+  <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo">
+      <h1>☕ ShiftMind</h1>
+      <p>AI-powered café workforce management</p>
+    </div>
+
+    <!-- Tab toggle: Sign In / Register -->
+    <div class="tabs mb-2">
+      <button class="tab-btn active" id="tab-login"    onclick="showTab('login')">Sign In</button>
+      <button class="tab-btn"        id="tab-register" onclick="showTab('register')">Register</button>
+    </div>
+
+    <!-- ── Login Form ── -->
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label" for="login-email">Email</label>
+        <input type="email" id="login-email" placeholder="you@café.com" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-password">Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="login-btn">
+        <i class="ti ti-login"></i> Sign In
+      </button>
+    </form>
+
+    <!-- ── Register Form (hidden by default) ── -->
+    <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="reg-first">First Name</label>
+          <input type="text" id="reg-first" placeholder="Ali" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-last">Last Name</label>
+          <input type="text" id="reg-last" placeholder="Smith" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-email">Email</label>
+        <input type="email" id="reg-email" placeholder="you@café.com" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-password">Password</label>
+        <input type="password" id="reg-password" placeholder="At least 6 characters" required />
+      </div>
+      <!-- Role is set to 'employee' by default; admins must be set in Firebase Console -->
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="register-btn">
+        <i class="ti ti-user-plus"></i> Create Account
+      </button>
+    </form>
+
+    <p class="text-xs text-muted" style="text-align:center; margin-top:1.25rem;">
+      For admin access, contact your manager.
+    </p>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toasts"></div>
+
+<!-- ── Firebase SDK (ESM via CDN) ── -->
+<script type="module">
+  import { auth, db }          from '../js/firebase-config.js';
+  import {
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ── Redirect if already logged in ──────────────────────
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) return;
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) return;
+    const role = snap.data().role;
+    window.location.href = role === 'admin' ? '../pages/admin.html' : '../index.html';
+  });
+
+  // ── Login ───────────────────────────────────────────────
+  window.handleLogin = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i> Signing in…';
+    try {
+      const email    = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const cred     = await signInWithEmailAndPassword(auth, email, password);
+      const snap     = await getDoc(doc(db, 'users', cred.user.uid));
+      const role     = snap.exists() ? snap.data().role : 'employee';
+      showToast('Welcome back! Redirecting…', 'success');
+      setTimeout(() => {
+        window.location.href = role === 'admin' ? '../pages/admin.html' : '../index.html';
+      }, 800);
+    } catch (err) {
+      showToast(friendlyError(err.code), 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-login"></i> Sign In';
+    }
+  };
+
+  // ── Register ────────────────────────────────────────────
+  window.handleRegister = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('register-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i> Creating…';
+    try {
+      const email     = document.getElementById('reg-email').value.trim();
+      const password  = document.getElementById('reg-password').value;
+      const firstName = document.getElementById('reg-first').value.trim();
+      const lastName  = document.getElementById('reg-last').value.trim();
+
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+
+      // Write user profile to Firestore
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        uid:        cred.user.uid,
+        email,
+        firstName,
+        lastName,
+        displayName: `${firstName} ${lastName}`,
+        role:        'employee',       // default role
+        createdAt:   new Date().toISOString(),
+        isActive:    true
+      });
+
+      showToast('Account created! Welcome to ShiftMind.', 'success');
+      setTimeout(() => { window.location.href = '../index.html'; }, 800);
+    } catch (err) {
+      showToast(friendlyError(err.code), 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-user-plus"></i> Create Account';
+    }
+  };
+</script>
+
+<script>
+  // ── Tab toggle ──────────────────────────────────────────
+  function showTab(tab) {
+    const isLogin = tab === 'login';
+    document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+    document.getElementById('register-form').classList.toggle('hidden', isLogin);
+    document.getElementById('tab-login').classList.toggle('active', isLogin);
+    document.getElementById('tab-register').classList.toggle('active', !isLogin);
+  }
+
+  // ── Toast notification ──────────────────────────────────
+  function showToast(msg, type = 'default') {
+    const icon = type === 'success' ? 'ti-circle-check' : type === 'error' ? 'ti-alert-circle' : 'ti-info-circle';
+    const el   = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<i class="ti ${icon}"></i> ${msg}`;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+  window.showToast = showToast;
+
+  // ── Human-readable Firebase errors ─────────────────────
+  function friendlyError(code) {
+    const map = {
+      'auth/user-not-found':      'No account found with that email.',
+      'auth/wrong-password':      'Incorrect password. Please try again.',
+      'auth/email-already-in-use':'An account with this email already exists.',
+      'auth/weak-password':       'Password must be at least 6 characters.',
+      'auth/invalid-email':       'Please enter a valid email address.',
+      'auth/too-many-requests':   'Too many attempts. Please wait and try again.',
+    };
+    return map[code] || 'Something went wrong. Please try again.';
+  }
+</script>
+
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+</body>
+</html>

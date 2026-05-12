@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShiftMind – Dashboard</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+</head>
+<body>
+
+<div class="app-shell" id="app" style="display:none">
+
+  <!-- ── Topbar ── -->
+  <header class="topbar">
+    <button class="btn btn-ghost btn-sm" id="menu-btn" onclick="toggleSidebar()" style="display:none">
+      <i class="ti ti-menu-2"></i>
+    </button>
+    <div class="topbar-brand">
+      <span class="dot"></span> ShiftMind
+    </div>
+    <div class="topbar-right">
+      <span class="text-xs text-muted" id="topbar-name"></span>
+      <div class="avatar" id="topbar-avatar">??</div>
+      <button class="btn btn-ghost btn-sm" onclick="signOut()" title="Sign out">
+        <i class="ti ti-logout"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Sidebar ── -->
+  <nav class="sidebar" id="sidebar">
+    <p class="nav-label">Employee</p>
+    <button class="nav-item active" onclick="showPage('clock')">
+      <i class="ti ti-clock icon"></i> Clock In / Out
+    </button>
+    <button class="nav-item" onclick="showPage('my-shifts')">
+      <i class="ti ti-calendar icon"></i> My Shifts
+    </button>
+    <button class="nav-item" onclick="showPage('ai')">
+      <i class="ti ti-sparkles icon"></i> AI Assistant
+    </button>
+
+    <p class="nav-label" id="admin-label" style="display:none">Admin</p>
+    <button class="nav-item hidden" id="admin-dashboard-btn" onclick="window.location.href='pages/admin.html'">
+      <i class="ti ti-layout-dashboard icon"></i> Admin Dashboard
+    </button>
+
+    <div class="mt-auto">
+      <p class="nav-label">Account</p>
+      <button class="nav-item" onclick="signOut()">
+        <i class="ti ti-logout icon"></i> Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- Clock In/Out Page -->
+    <section id="page-clock">
+      <div class="page-header">
+        <h1>Clock In / Out</h1>
+        <p>Tap the button to start or end your shift.</p>
+      </div>
+
+      <!-- Live Clock Widget -->
+      <div class="clock-widget">
+        <div class="text-xs text-muted" style="letter-spacing:.08em; text-transform:uppercase">Current Time</div>
+        <div class="clock-time" id="live-clock">00:00:00</div>
+        <div class="clock-date"  id="live-date"></div>
+        <div class="clock-status">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">Not clocked in</span>
+        </div>
+        <button class="btn btn-primary btn-full btn-lg" id="clock-btn" onclick="toggleClock()">
+          <i class="ti ti-player-play"></i> Clock In
+        </button>
+        <p class="text-xs text-muted" style="margin-top:.75rem" id="shift-started"></p>
+      </div>
+
+      <!-- Today's Stats -->
+      <div class="stats-grid">
+        <div class="stat-card accent-lime">
+          <div class="stat-icon"><i class="ti ti-clock"></i></div>
+          <div class="stat-value" id="today-hours">0.0</div>
+          <div class="stat-label">Hours today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="ti ti-calendar-week"></i></div>
+          <div class="stat-value" id="week-hours">0.0</div>
+          <div class="stat-label">Hours this week</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="ti ti-calendar-month"></i></div>
+          <div class="stat-value" id="month-hours">0.0</div>
+          <div class="stat-label">Hours this month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="ti ti-trending-up"></i></div>
+          <div class="stat-value" id="shift-count">0</div>
+          <div class="stat-label">Shifts this month</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Shifts Page -->
+    <section id="page-my-shifts" class="hidden">
+      <div class="page-header flex justify-between items-center">
+        <div>
+          <h1>My Shifts</h1>
+          <p>Your complete shift history.</p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="exportMyShifts()">
+          <i class="ti ti-download"></i> Export CSV
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table id="my-shifts-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Clock In</th>
+                <th>Clock Out</th>
+                <th>Duration</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="my-shifts-body">
+              <tr><td colspan="5" class="text-muted text-sm" style="text-align:center;padding:2rem">Loading shifts…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI Assistant Page -->
+    <section id="page-ai" class="hidden">
+      <div class="page-header">
+        <h1>AI Assistant</h1>
+        <p>Ask anything about your shifts, hours, or schedule.</p>
+      </div>
+
+      <div class="card chat-container">
+        <div class="chat-messages" id="chat-messages">
+          <!-- Initial AI greeting inserted by JS -->
+        </div>
+        <div class="chat-input-row">
+          <input
+            type="text"
+            id="chat-input"
+            placeholder="e.g. How many hours did I work this week?"
+            onkeydown="if(event.key==='Enter') sendMessage()"
+          />
+          <button class="btn btn-primary" onclick="sendMessage()">
+            <i class="ti ti-send"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick prompts -->
+      <div class="flex gap-1" style="margin-top:1rem; flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="quickPrompt('How many hours did I work this week?')">This week's hours</button>
+        <button class="btn btn-outline btn-sm" onclick="quickPrompt('Show me my shifts from last month')">Last month shifts</button>
+        <button class="btn btn-outline btn-sm" onclick="quickPrompt('Do I have any incomplete shifts?')">Check for errors</button>
+        <button class="btn btn-outline btn-sm" onclick="quickPrompt('What is my average shift length?')">Average shift</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Loading screen -->
+<div id="loading-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem">
+  <div style="font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800">☕ ShiftMind</div>
+  <div class="typing-dots"><span></span><span></span><span></span></div>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<!-- ── Firebase + App Logic ── -->
+<script type="module">
+  import { auth, db } from './js/firebase-config.js';
+  import {
+    onAuthStateChanged,
+    signOut as fbSignOut
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    doc, getDoc, setDoc, addDoc, updateDoc,
+    collection, query, where, orderBy,
+    getDocs, Timestamp, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  let currentUser   = null;
+  let userProfile   = null;
+  let activeShift   = null;   // the currently-open shift doc
+  let shiftTimer    = null;
+
+  // ── Auth Guard ──────────────────────────────────────────
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { window.location.href = 'pages/auth.html'; return; }
+    currentUser = user;
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) { window.location.href = 'pages/auth.html'; return; }
+    userProfile = snap.data();
+
+    // Show admin nav link if admin
+    if (userProfile.role === 'admin') {
+      document.getElementById('admin-label').style.display = 'block';
+      document.getElementById('admin-dashboard-btn').classList.remove('hidden');
+    }
+
+    // Populate topbar
+    const initials = (userProfile.firstName?.[0] || '') + (userProfile.lastName?.[0] || '');
+    document.getElementById('topbar-avatar').textContent = initials.toUpperCase() || 'ME';
+    document.getElementById('topbar-name').textContent   = userProfile.displayName || user.email;
+
+    // Check for open (not-clocked-out) shift
+    await checkOpenShift();
+
+    // Load stats
+    await loadStats();
+
+    // Show app
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'grid';
+
+    // Boot AI chat
+    addAIMessage(`Hi ${userProfile.firstName || 'there'} 👋 I'm your ShiftMind assistant. Ask me about your hours, shifts, or schedule.`);
+  });
+
+  // ── Check for an open shift ─────────────────────────────
+  async function checkOpenShift() {
+    const q = query(
+      collection(db, 'shifts'),
+      where('uid', '==', currentUser.uid),
+      where('status', '==', 'open')
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      activeShift = { id: snap.docs[0].id, ...snap.docs[0].data() };
+      setClockState(true);
+    }
+  }
+
+  // ── Toggle clock in/out ─────────────────────────────────
+  window.toggleClock = async () => {
+    const btn = document.getElementById('clock-btn');
+    btn.disabled = true;
+
+    try {
+      if (!activeShift) {
+        // ── Clock IN ──
+        const shiftRef = await addDoc(collection(db, 'shifts'), {
+          uid:       currentUser.uid,
+          name:      userProfile.displayName,
+          clockIn:   serverTimestamp(),
+          clockOut:  null,
+          duration:  null,
+          status:    'open',
+          date:      new Date().toISOString().split('T')[0]
+        });
+        activeShift = { id: shiftRef.id, clockIn: new Date() };
+        setClockState(true);
+        showToast('Clocked in successfully!', 'success');
+
+      } else {
+        // ── Clock OUT ──
+        const now      = new Date();
+        const clockIn  = activeShift.clockIn?.toDate?.() || new Date(activeShift.clockIn);
+        const duration = ((now - clockIn) / 3600000).toFixed(2); // hours
+
+        await updateDoc(doc(db, 'shifts', activeShift.id), {
+          clockOut:  serverTimestamp(),
+          duration:  parseFloat(duration),
+          status:    'complete'
+        });
+        activeShift = null;
+        setClockState(false);
+        showToast(`Clocked out. Shift: ${duration} hours.`, 'success');
+        await loadStats();
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error updating shift. Please try again.', 'error');
+    }
+    btn.disabled = false;
+  };
+
+  // ── Update UI for clock state ────────────────────────────
+  function setClockState(isClockedIn) {
+    const dot    = document.getElementById('status-dot');
+    const text   = document.getElementById('status-text');
+    const btn    = document.getElementById('clock-btn');
+    const info   = document.getElementById('shift-started');
+
+    if (isClockedIn) {
+      dot.classList.add('clocked-in');
+      text.textContent = 'Currently clocked in';
+      btn.innerHTML    = '<i class="ti ti-player-stop"></i> Clock Out';
+      btn.classList.add('btn-danger');
+      btn.classList.remove('btn-primary');
+      const startTime  = activeShift.clockIn?.toDate?.() || new Date();
+      info.textContent = `Shift started at ${startTime.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`;
+      // Start live duration counter
+      if (shiftTimer) clearInterval(shiftTimer);
+      shiftTimer = setInterval(() => updateTodayCounter(startTime), 1000);
+    } else {
+      dot.classList.remove('clocked-in');
+      text.textContent = 'Not clocked in';
+      btn.innerHTML    = '<i class="ti ti-player-play"></i> Clock In';
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-primary');
+      info.textContent = '';
+      if (shiftTimer) { clearInterval(shiftTimer); shiftTimer = null; }
+    }
+  }
+
+  // Live-update today hours counter during open shift
+  function updateTodayCounter(startTime) {
+    const hours = (new Date() - startTime) / 3600000;
+    document.getElementById('today-hours').textContent = hours.toFixed(1);
+  }
+
+  // ── Load summary stats ──────────────────────────────────
+  async function loadStats() {
+    const now        = new Date();
+    const weekStart  = new Date(now); weekStart.setDate(now.getDate() - now.getDay());
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const today      = now.toISOString().split('T')[0];
+
+    const q    = query(collection(db, 'shifts'), where('uid', '==', currentUser.uid), where('status', '==', 'complete'));
+    const snap = await getDocs(q);
+    const shifts = snap.docs.map(d => d.data());
+
+    let todayH = 0, weekH = 0, monthH = 0, monthCount = 0;
+
+    shifts.forEach(s => {
+      const d = new Date(s.date);
+      if (s.date === today)          todayH += s.duration || 0;
+      if (d >= weekStart)            weekH  += s.duration || 0;
+      if (d >= monthStart)         { monthH += s.duration || 0; monthCount++; }
+    });
+
+    document.getElementById('today-hours').textContent  = todayH.toFixed(1);
+    document.getElementById('week-hours').textContent   = weekH.toFixed(1);
+    document.getElementById('month-hours').textContent  = monthH.toFixed(1);
+    document.getElementById('shift-count').textContent  = monthCount;
+  }
+
+  // ── Load My Shifts table ────────────────────────────────
+  window.loadMyShifts = async () => {
+    const q    = query(collection(db, 'shifts'), where('uid', '==', currentUser.uid), orderBy('clockIn', 'desc'));
+    const snap = await getDocs(q);
+    const tbody = document.getElementById('my-shifts-body');
+    tbody.innerHTML = '';
+
+    if (snap.empty) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-muted text-sm" style="text-align:center;padding:2rem">No shifts recorded yet.</td></tr>';
+      return;
+    }
+
+    window._myShiftsData = snap.docs.map(d => d.data()); // save for export
+
+    snap.docs.forEach(doc => {
+      const s       = doc.data();
+      const inTime  = s.clockIn?.toDate?.()  || new Date(s.clockIn);
+      const outTime = s.clockOut?.toDate?.() || null;
+      const dateStr = inTime.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+      const inStr   = inTime.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      const outStr  = outTime ? outTime.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
+      const dur     = s.duration ? `${s.duration.toFixed(2)}h` : '—';
+      const badge   = s.status === 'complete'
+        ? '<span class="badge badge-success">Complete</span>'
+        : '<span class="badge badge-warning">Open</span>';
+
+      tbody.innerHTML += `
+        <tr>
+          <td>${dateStr}</td>
+          <td>${inStr}</td>
+          <td>${outStr}</td>
+          <td>${dur}</td>
+          <td>${badge}</td>
+        </tr>`;
+    });
+  };
+
+  // ── Export My Shifts as CSV ─────────────────────────────
+  window.exportMyShifts = () => {
+    const data = window._myShiftsData || [];
+    if (!data.length) { showToast('No shifts to export.', 'error'); return; }
+    let csv = 'Date,Clock In,Clock Out,Duration (hrs),Status\n';
+    data.forEach(s => {
+      const inT  = s.clockIn?.toDate?.()  || new Date(s.clockIn);
+      const outT = s.clockOut?.toDate?.() || null;
+      csv += `"${inT.toLocaleDateString('en-GB')}","${inT.toLocaleTimeString()}","${outT ? outT.toLocaleTimeString() : ''}","${s.duration?.toFixed(2) || ''}","${s.status}"\n`;
+    });
+    const blob = new Blob([csv], {type:'text/csv'});
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = `my-shifts-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    showToast('CSV downloaded!', 'success');
+  };
+
+  // ── AI Chat ─────────────────────────────────────────────
+  window.sendMessage = async () => {
+    const input   = document.getElementById('chat-input');
+    const message = input.value.trim();
+    if (!message) return;
+    input.value = '';
+
+    addUserMessage(message);
+    const typingId = addTypingIndicator();
+
+    try {
+      // Build shift context to send to AI
+      const q    = query(collection(db, 'shifts'), where('uid', '==', currentUser.uid), where('status','==','complete'), orderBy('clockIn','desc'));
+      const snap = await getDocs(q);
+      const shifts = snap.docs.slice(0,30).map(d => {
+        const s = d.data();
+        return {
+          date:     s.date,
+          duration: s.duration,
+          status:   s.status
+        };
+      });
+
+      const contextStr = JSON.stringify({ shifts, name: userProfile.displayName });
+
+      // Call OpenAI API (replace YOUR_OPENAI_KEY in firebase config or env)
+      const OPENAI_KEY = window.OPENAI_API_KEY || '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';
+
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type':  'application/json',
+          'Authorization': `Bearer ${OPENAI_KEY}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            {
+              role: 'system',
+              content: `You are ShiftMind AI, a helpful workforce assistant for a café.
+The user is ${userProfile.displayName}. Their recent shift data (JSON): ${contextStr}.
+Answer questions about their shifts, hours, attendance, and patterns.
+Be concise, friendly, and professional. Use British English.
+If asked about errors, flag any shifts with missing clockOut or unusual durations (>12h or <0.1h).`
+            },
+            { role: 'user', content: message }
+          ],
+          temperature: 0.5,
+          max_tokens:  500
+        })
+      });
+
+      const data  = await res.json();
+      const reply = data.choices?.[0]?.message?.content || 'Sorry, I could not get a response. Please check your API key.';
+      removeTypingIndicator(typingId);
+      addAIMessage(reply);
+
+    } catch (err) {
+      console.error(err);
+      removeTypingIndicator(typingId);
+      addAIMessage('Sorry, there was an error connecting to the AI. Please check your OpenAI API key in the config.');
+    }
+  };
+
+  window.quickPrompt = (text) => {
+    document.getElementById('chat-input').value = text;
+    window.sendMessage();
+  };
+
+  // ── Sign Out ────────────────────────────────────────────
+  window.signOut = async () => {
+    await fbSignOut(auth);
+    window.location.href = 'pages/auth.html';
+  };
+
+  // ── Expose loadMyShifts globally for page switch ────────
+  window._loadMyShifts = window.loadMyShifts;
+</script>
+
+<script>
+  // ── Live clock ──────────────────────────────────────────
+  function tickClock() {
+    const now = new Date();
+    document.getElementById('live-clock').textContent =
+      now.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('live-date').textContent =
+      now.toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  // ── Page navigation ─────────────────────────────────────
+  function showPage(name) {
+    document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById(`page-${name}`).classList.remove('hidden');
+    event?.currentTarget?.classList?.add('active');
+
+    // Lazy-load shifts table
+    if (name === 'my-shifts' && window._loadMyShifts) window._loadMyShifts();
+
+    // Close sidebar on mobile
+    if (window.innerWidth < 768) document.getElementById('sidebar').classList.remove('open');
+  }
+  window.showPage = showPage;
+
+  // ── Mobile sidebar toggle ───────────────────────────────
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+  window.toggleSidebar = toggleSidebar;
+
+  // ── Show/hide hamburger on mobile ───────────────────────
+  const mq = window.matchMedia('(max-width: 768px)');
+  function checkMobile(e) {
+    document.getElementById('menu-btn').style.display = e.matches ? 'flex' : 'none';
+  }
+  mq.addEventListener('change', checkMobile); checkMobile(mq);
+
+  // ── Chat helpers ─────────────────────────────────────────
+  function addUserMessage(text) {
+    const msgs = document.getElementById('chat-messages');
+    msgs.innerHTML += `<div class="chat-bubble user">${escHtml(text)}</div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function addAIMessage(text) {
+    const msgs = document.getElementById('chat-messages');
+    msgs.innerHTML += `
+      <div class="chat-bubble ai">
+        <div class="ai-label"><i class="ti ti-sparkles"></i> ShiftMind AI</div>
+        ${escHtml(text).replace(/\n/g,'<br>')}
+      </div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  window.addAIMessage = addAIMessage;
+
+  function addTypingIndicator() {
+    const id   = 'typing-' + Date.now();
+    const msgs = document.getElementById('chat-messages');
+    msgs.innerHTML += `
+      <div class="chat-bubble ai" id="${id}">
+        <div class="ai-label"><i class="ti ti-sparkles"></i> ShiftMind AI</div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      </div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+    return id;
+  }
+
+  function removeTypingIndicator(id) {
+    document.getElementById(id)?.remove();
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Toast ───────────────────────────────────────────────
+  function showToast(msg, type = 'default') {
+    const icon = type === 'success' ? 'ti-circle-check' : type === 'error' ? 'ti-alert-circle' : 'ti-info-circle';
+    const el   = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<i class="ti ${icon}"></i> ${msg}`;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+  window.showToast = showToast;
+</script>
+
+</body>
+</html>
