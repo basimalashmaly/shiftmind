@@ -417,8 +417,7 @@
         duration: s.duration,
         status:   s.status
       }));
-
-      const OPENAI_KEY = window.OPENAI_API_KEY || 'YOUR_OPENAI_KEY';
+      const OPENAI_KEY = window.OPENAI_API_KEY || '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';
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'Authorization':`Bearer ${OPENAI_KEY}` },
